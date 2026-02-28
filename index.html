@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Wizualizator Snów</title>
+    <style>
+        .tlo-strony {
+            font-family: 'Courier New', monospace;
+            background-color: #000;
+            color: #0f0; /* Zielony kolor hakera */
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        .obszar-roboczy {
+            margin-top: 30px;
+            border: 1px solid #0f0;
+            padding: 20px;
+            display: inline-block;
+            max-width: 600px;
+            width: 100%;
+            background: #050505;
+        }
+        .pole-tekstu-snu {
+            background-color: #111;
+            color: #0f0;
+            border: 1px solid #0f0;
+            width: 90%;
+            padding: 10px;
+            margin-bottom: 10px;
+            font-family: 'Courier New', monospace;
+        }
+        .pole-api {
+            background-color: #111;
+            color: #ff0055; /* Inny kolor dla ważnego pola */
+            border: 1px solid #ff0055;
+            width: 90%;
+            padding: 8px;
+            margin-bottom: 15px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+        .guzik-akcji {
+            background-color: #0f0;
+            color: #000;
+            border: 1px solid #0f0;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+            font-size: 16px;
+        }
+        .guzik-akcji:hover {
+            background-color: #000;
+            color: #0f0;
+            box-shadow: 0 0 10px #0f0;
+        }
+        .przycisk-jezyka-haker {
+            position: absolute;
+            top: 10px; right: 10px;
+            background: #000; color: #0f0;
+            border: 1px solid #0f0;
+            cursor: pointer;
+            padding: 5px;
+        }
+        #sen-obraz {
+            margin-top: 20px;
+            border: 2px solid #0f0;
+            display: none;
+            max-width: 100%;
+            box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+        }
+        .ukryty { display: none; }
+    </style>
+</head>
+<body class="tlo-strony">
+
+    <button onclick="przelaczJezyk()" class="przycisk-jezyka-haker">[ PL / GB ]</button>
+
+    <div class="obszar-roboczy">
+        <h1 id="naglowek">👁️ Co Ci się śniło?</h1>
+        
+        <!-- Pole na opis snu -->
+        <textarea id="tekst-snu" class="pole-tekstu-snu" rows="4" placeholder="..."></textarea>
+        <br>
+
+        <!-- Pole na API KEY -->
+        <label id="etykieta-api" style="font-size: 12px; display:block; margin-bottom:5px;">KLUCZ API (Wymagane):</label>
+        <input type="text" id="klucz-api" class="pole-api" placeholder="Wklej klucz tutaj...">
+        <br>
+        
+        <!-- Przyciski -->
+        <button onclick="wizualizuj()" class="guzik-akcji" id="guzik-start">Zwizualizuj Sen</button>
+        <button onclick="pobierzObraz()" class="guzik-akcji ukryty" id="guzik-zapisz">💾 Zapisz Obraz</button>
+        
+        <br>
+        <p id="status-ladowania"></p>
+        
+        <!-- Obrazek -->
+        <img id="sen-obraz" width="512" height="512" alt="Wynik" crossorigin="anonymous">
+    </div>
+
+    <script>
+        let wybranyJezyk = 'PL';
+        let aktualnyUrlObrazka = '';
+
+        const teksty = {
+            PL: {
+                naglowek: "👁️ Co Ci się śniło?",
+                placeholder: "Opisz swój sen tutaj...",
+                placeholderApi: "Wklej swój klucz API tutaj...",
+                etykietaApi: "KLUCZ API (Wymagane):",
+                guzik: "Zwizualizuj Sen",
+                guzikZapisz: "💾 Zapisz Obraz",
+                status: "Przetwarzanie danych neuronowych...",
+                alert: "BŁĄD: Wpisz opis snu ORAZ klucz API!",
+                alertPobieranie: "Najpierw wygeneruj obraz."
+            },
+            GB: {
+                naglowek: "👁️ What did you dream?",
+                placeholder: "Describe your dream here...",
+                placeholderApi: "Paste your API Key here...",
+                etykietaApi: "API KEY (Required):",
+                guzik: "Visualize Dream",
+                guzikZapisz: "💾 Save Image",
+                status: "Processing neural data...",
+                alert: "ERROR: Enter dream description AND API Key!",
+                alertPobieranie: "Generate an image first."
+            }
+        };
+
+        // Inicjalizacja
+        document.getElementById('tekst-snu').placeholder = teksty.PL.placeholder;
+        document.getElementById('klucz-api').placeholder = teksty.PL.placeholderApi;
+
+        function przelaczJezyk() {
+            wybranyJezyk = (wybranyJezyk === 'PL') ? 'GB' : 'PL';
+            
+            document.getElementById('naglowek').innerText = teksty[wybranyJezyk].naglowek;
+            document.getElementById('guzik-start').innerText = teksty[wybranyJezyk].guzik;
+            document.getElementById('guzik-zapisz').innerText = teksty[wybranyJezyk].guzikZapisz;
+            document.getElementById('tekst-snu').placeholder = teksty[wybranyJezyk].placeholder;
+            document.getElementById('klucz-api').placeholder = teksty[wybranyJezyk].placeholderApi;
+            document.getElementById('etykieta-api').innerText = teksty[wybranyJezyk].etykietaApi;
+        }
+
+        function wizualizuj() {
+            const wpisanyTekst = document.getElementById('tekst-snu').value.trim();
+            const kluczApi = document.getElementById('klucz-api').value.trim();
+            
+            // Walidacja: Czy oba pola są wypełnione?
+            if(!wpisanyTekst || !kluczApi) {
+                alert(teksty[wybranyJezyk].alert);
+                return;
+            }
+
+            // Ukryj stary obraz i przycisk zapisu na czas ładowania
+            const img = document.getElementById('sen-obraz');
+            const btnSave = document.getElementById('guzik-zapisz');
+            img.style.display = 'none';
+            btnSave.classList.add('ukryty');
+            
+            document.getElementById('status-ladowania').innerText = teksty[wybranyJezyk].status;
+
+            // Ulepszanie promptu + parametry API
+            const prompt = `surreal dreamcore aesthetic, ${wpisanyTekst}`;
+            const encodedPrompt = encodeURIComponent(prompt);
+            const seed = Math.floor(Math.random() * 1000000);
+            
+            // Konstrukcja nowego URL zgodnie z dokumentacją
+            // Używamy modelu 'flux' dla lepszej jakości snów
+            const url = `https://gen.pollinations.ai/image/${encodedPrompt}?model=flux&width=1024&height=1024&seed=${seed}&nologo=true&enhance=true&key=${kluczApi}`;
+            
+            aktualnyUrlObrazka = url;
+            img.src = url;
+            
+            img.onload = function() {
+                img.style.display = 'inline-block';
+                btnSave.classList.remove('ukryty'); // Pokaż przycisk zapisu
+                document.getElementById('status-ladowania').innerText = "";
+            };
+            
+            img.onerror = function() {
+                document.getElementById('status-ladowania').innerText = "Błąd API / API Error (Sprawdź klucz)";
+            };
+        }
+
+        // Funkcja pobierania obrazu (wymaga obejścia CORS za pomocą fetch)
+        async function pobierzObraz() {
+            if (!aktualnyUrlObrazka) return;
+
+            try {
+                const response = await fetch(aktualnyUrlObrazka);
+                const blob = await response.blob();
+                const blobUrl = URL.createObjectURL(blob);
+                
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = `sen_${Date.now()}.jpg`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(blobUrl);
+            } catch (error) {
+                console.error(error);
+                alert("Nie udało się pobrać obrazu (Blokada przeglądarki). Kliknij Prawym -> Zapisz jako.");
+            }
+        }
+    </script>
+</body>
+</html>
